@@ -2,319 +2,300 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Search, BookOpen, Loader2, Play, Pause, Timer } from "lucide-react";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { ArrowLeft, Search, BookOpen, Loader2 } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
 import { ThemeToggle } from "@/components/ThemeToogle";
+import { ControlesProyeccion } from "@/components/ControlesProyeccion";
 import { parseVerse } from "@/lib/parseVerse";
-import SearchInput from "@/components/SearchInput";
+import { fetchVerses, referenciaPasaje, type VerseData } from "@/lib/api";
+import { useProyeccion } from "@/hook/useProyeccion";
 
 const searchSchema = z.object({
-    q: fallback(z.string(), "").default(""),
+  q: fallback(z.string(), "").default(""),
 });
 
 export const Route = createFileRoute("/versiculo")({
-    validateSearch: zodValidator(searchSchema),
-    component: VersePage,
+  validateSearch: zodValidator(searchSchema),
+  component: VersePage,
 });
 
-interface VerseData {
-    book?: string;
-    chapter?: number;
-    verse?: number;
-    text?: string;
-    [key: string]: unknown;
-}
+/**
+ * "portada" muestra solo la referencia del capítulo en grande, para que la
+ * congregación alcance a ubicarse antes de que aparezca el primer verso.
+ * Se sale de ella a mano: no avanza sola.
+ */
+type Fase = "portada" | "versiculos";
 
 function VersePage() {
-    const { q } = Route.useSearch();
-    const [verses, setVerses] = useState<VerseData[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [autoPlay, setAutoPlay] = useState(false);
-    const [interval, setIntervalSec] = useState(8);
-    const [showControls, setShowControls] = useState(true);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { q } = Route.useSearch();
+  const navigate = useNavigate();
 
+  const [verses, setVerses] = useState<VerseData[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fase, setFase] = useState<Fase>("portada");
+  const [query, setQuery] = useState(q);
+  /** El mouse está sobre la franja superior: solo entonces se ve la barra. */
+  const [barraHover, setBarraHover] = useState(false);
 
-    const [query, setQuery] = useState(q);
-    const navigate = useNavigate();
+  const proyeccion = useProyeccion({ total: verses.length });
+  const { setIndice, reiniciar, mostrarControles, setAutoPlay } = proyeccion;
 
-    const handleSearch = () => {
-        const q = query;
-        if (!q.trim()) return;
-        navigate({
-            to: "/versiculo",
-            search: { q: q.trim() },
-        });
-    };
+  const handleSearch = () => {
+    if (!query.trim()) return;
+    navigate({ to: "/versiculo", search: { q: query.trim() } });
+  };
 
-    // Auto-hide controls after inactivity
-    const resetControlsTimer = useCallback(() => {
-        setShowControls(true);
-        if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
-        if (autoPlay) {
-            controlsTimerRef.current = setTimeout(() => setShowControls(false), 3000);
+  useEffect(() => {
+    if (!q) return;
+    setLoading(true);
+    setError(null);
+    setFase("portada");
+    setAutoPlay(false);
+    reiniciar();
+
+    fetchVerses(q)
+      .then(setVerses)
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [q, reiniciar, setAutoPlay]);
+
+  const comenzar = useCallback(() => {
+    setFase("versiculos");
+    setIndice(0);
+  }, [setIndice]);
+
+  // Navegación por teclado: → avanza (y sale de la portada), ← retrocede,
+  // espacio alterna la reproducción automática.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) {
+        e.preventDefault();
+        if (e.key === " ") {
+          if (fase === "portada") comenzar();
+          else setAutoPlay((p) => !p);
+        } else if (fase === "portada") {
+          comenzar();
+        } else {
+          proyeccion.avanzar();
         }
-    }, [autoPlay]);
+        mostrarControles();
+      } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) {
+        e.preventDefault();
+        if (fase === "versiculos" && proyeccion.indice === 0) {
+          setFase("portada");
+        } else if (fase === "versiculos") {
+          proyeccion.retroceder();
+        }
+        mostrarControles();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [fase, comenzar, mostrarControles, setAutoPlay, proyeccion]);
 
-    useEffect(() => {
-        const handler = () => resetControlsTimer();
-        window.addEventListener("mousemove", handler);
-        window.addEventListener("touchstart", handler);
-        return () => {
-            window.removeEventListener("mousemove", handler);
-            window.removeEventListener("touchstart", handler);
-        };
-    }, [resetControlsTimer]);
+  const versiculoActual = verses[proyeccion.indice];
 
-    // Auto-play timer
-    useEffect(() => {
-        if (!autoPlay || verses.length <= 1) return;
-        timerRef.current = setTimeout(() => {
-            setCurrentIndex((i) => (i + 1) % verses.length);
-        }, interval * 1000);
-        return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-    }, [autoPlay, currentIndex, interval, verses.length]);
+  // Misma referencia en la portada y bajo cada verso: es la que se anuncia
+  // en voz alta, y así la congregación no ve dos rótulos distintos.
+  const referencia = referenciaPasaje(verses[0], q);
 
-    // Progress bar state
-    const [progress, setProgress] = useState(0);
-    useEffect(() => {
-        if (!autoPlay) { setProgress(0); return; }
-        setProgress(0);
-        const start = Date.now();
-        const dur = interval * 1000;
-        const frame = () => {
-            const elapsed = Date.now() - start;
-            setProgress(Math.min(elapsed / dur, 1));
-            if (elapsed < dur) requestAnimationFrame(frame);
-        };
-        const raf = requestAnimationFrame(frame);
-        return () => cancelAnimationFrame(raf);
-    }, [autoPlay, currentIndex, interval]);
+  const proyectando = fase === "versiculos" && !!versiculoActual;
+  // Al entrar al versículo la barra desaparece de inmediato: la pared queda
+  // limpia. Vuelve solo si el operador acerca el mouse al borde superior.
+  const mostrarBarraSuperior = !proyectando || barraHover;
 
-    useEffect(() => {
-        if (!q) return;
-        setLoading(true);
-        setError(null);
-        setCurrentIndex(0);
-
-        fetch(`http://localhost:4000/bibles/verses?query=${encodeURIComponent(q)}`)
-            .then((res) => {
-                if (!res.ok) throw new Error("No se encontraron versículos");
-                return res.json();
-            })
-            .then((data) => {
-                const arr = Array.isArray(data) ? data : data.verses ? data.verses : [data];
-                setVerses(arr);
-            })
-            .catch((err) => setError(err.message))
-            .finally(() => setLoading(false));
-    }, [q]);
-
-    // Keyboard navigation
-    useEffect(() => {
-        if (verses.length <= 1) return;
-        const handler = (e: KeyboardEvent) => {
-            if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-                setCurrentIndex((i) => Math.min(i + 1, verses.length - 1));
-                resetControlsTimer();
-            } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                setCurrentIndex((i) => Math.max(i - 1, 0));
-                resetControlsTimer();
-            } 
-            //else if (e.key === " ") {
-            //    e.preventDefault();
-            //    setAutoPlay((p) => !p);
-            //    resetControlsTimer();
-            //}
-        };
-        window.addEventListener("keydown", handler);
-        return () => window.removeEventListener("keydown", handler);
-    }, [verses.length, resetControlsTimer]);
-
-    const currentVerse = verses[currentIndex];
-
-    return (
-        <div className="flex min-h-screen flex-col bg-background">
-            {/* Top bar */}
-            <div className="flex items-center justify-between border-b border-border/50 px-6 py-4">
-                <Link
-                    to="/buscar"
-                    className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-primary"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    Buscar otro
-                </Link>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <div className="flex items-center">
-
-                        <BookOpen className="h-4 w-4 text-primary" />
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                            placeholder="Ej: Juan 3:16, Salmos 23, 1 Pedro 1:5-7"
-                            className="flex-1 bg-transparent px-4 py-4 font-body text-xl text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
-                            autoFocus
-                        />
-                        <Search 
-                            onClick={() => handleSearch()}
-                            className="h-4 w-4 flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-primary" />
-                    </div>
-                </div>
-                <ThemeToggle />
-            </div>
-
-            {/* Main content */}
-            <div className="flex flex-1 flex-col items-center justify-center px-8 py-12">
-                {loading && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="flex flex-col items-center gap-4"
-                    >
-                        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                        <p className="text-muted-foreground">Buscando versículos...</p>
-                    </motion.div>
-                )}
-
-                {error && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="flex flex-col items-center gap-4 text-center"
-                    >
-                        <p className="text-xl text-destructive">{error}</p>
-                        <Link
-                            to="/buscar"
-                            className="rounded-full border border-gold-subtle bg-primary/10 px-6 py-3 text-primary transition-all hover:bg-primary/20"
-                        >
-                            Intentar de nuevo
-                        </Link>
-                    </motion.div>
-                )}
-
-                {!loading && !error && currentVerse && (
-                    <AnimatePresence mode="wait">
-                        <motion.div
-                            key={currentIndex}
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -30 }}
-                            transition={{ duration: 0.5 }}
-                            className="flex max-w-5xl flex-col items-center text-center"
-                        >
-                            {/* Verse text - large for projection */}
-                            <blockquote className="mb-8 font-display text-4xl leading-tight font-light text-foreground md:text-6xl md:leading-tight lg:text-6xl lg:leading-tight">
-                                <span className="text-primary">"</span>
-                                {parseVerse(currentVerse.text)}
-                                <span className="text-primary">"</span>
-                            </blockquote>
-
-                            {/* Reference */}
-                            <p className="text-gold-gradient font-display text-2xl font-semibold md:text-4xl">
-                                — {currentVerse.book || q}
-                                {currentVerse.chapter ? ` ${currentVerse.chapter}` : ""}
-                                {currentVerse.verse ? `:${currentVerse.verse}` : ""}
-                            </p>
-                        </motion.div>
-                    </AnimatePresence>
-                )}
-
-                {!loading && !error && verses.length === 0 && q && (
-                    <p className="text-muted-foreground">No se encontraron resultados.</p>
-                )}
-            </div>
-
-            {/* Auto-play progress bar */}
-            {autoPlay && verses.length > 1 && (
-                <div className="absolute top-0 left-0 h-1 w-full bg-muted">
-                    <motion.div
-                        className="h-full bg-primary"
-                        style={{ width: `${progress * 100}%` }}
-                        transition={{ duration: 0 }}
-                    />
-                </div>
-            )}
-
-            {/* Bottom controls */}
-            {verses.length > 1 && (
-                <motion.div
-                    initial={{ opacity: 1 }}
-                    animate={{ opacity: showControls ? 1 : 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="flex flex-col items-center gap-4 pb-8"
-                >
-                    {/* Auto-play controls */}
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={() => { setAutoPlay(!autoPlay); resetControlsTimer(); }}
-                            className={`flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-display transition-all ${autoPlay
-                                ? "border-primary bg-primary/20 text-primary glow-gold"
-                                : "border-border bg-secondary text-muted-foreground hover:border-primary/50 hover:text-primary"
-                                }`}
-                        >
-                            {autoPlay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                            {autoPlay ? "Pausar" : "Auto"}
-                        </button>
-
-                        <div className="flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-2">
-                            <Timer className="h-3.5 w-3.5 text-muted-foreground" />
-                            {[5, 8, 12, 15].map((sec) => (
-                                <button
-                                    key={sec}
-                                    onClick={() => setIntervalSec(sec)}
-                                    className={`rounded-full px-2.5 py-1 text-xs transition-all ${interval === sec
-                                        ? "bg-primary text-primary-foreground"
-                                        : "text-muted-foreground hover:text-foreground"
-                                        }`}
-                                >
-                                    {sec}s
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Navigation */}
-                    <div className="flex items-center gap-4">
-                        <button
-                            onClick={() => { setCurrentIndex((i) => Math.max(i - 1, 0)); resetControlsTimer(); }}
-                            disabled={currentIndex === 0 && !autoPlay}
-                            className="rounded-full border border-border p-2 text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-30"
-                        >
-                            <ArrowLeft className="h-5 w-5" />
-                        </button>
-
-                        <div className="flex items-center gap-2">
-                            {verses.map((_, i) => (
-                                <button
-                                    key={i}
-                                    onClick={() => { setCurrentIndex(i); resetControlsTimer(); }}
-                                    className={`h-2 rounded-full transition-all ${i === currentIndex
-                                        ? "w-6 bg-primary"
-                                        : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"
-                                        }`}
-                                />
-                            ))}
-                        </div>
-
-                        <button
-                            onClick={() => { setCurrentIndex((i) => Math.min(i + 1, verses.length - 1)); resetControlsTimer(); }}
-                            disabled={currentIndex === verses.length - 1 && !autoPlay}
-                            className="rounded-full border border-border p-2 text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-30"
-                        >
-                            <ArrowLeft className="h-5 w-5 rotate-180" />
-                        </button>
-
-                        <span className="ml-4 text-xs text-muted-foreground">
-                            {currentIndex + 1} / {verses.length}
-                        </span>
-                    </div>
-                </motion.div>
-            )}
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden bg-background">
+      {/* Barra de progreso del intervalo */}
+      {proyeccion.autoPlay && verses.length > 1 && (
+        <div className="absolute top-0 left-0 z-30 h-1 w-full bg-muted">
+          <div
+            className="h-full bg-primary"
+            style={{ width: `${proyeccion.progreso * 100}%` }}
+          />
         </div>
-    );
+      )}
+
+      {/* Franja sensible al mouse en el borde superior. Es más alta que la
+          barra para que aparezca un poco antes de llegar a ella. */}
+      <div
+        className="absolute inset-x-0 top-0 z-20 h-24"
+        onMouseEnter={() => setBarraHover(true)}
+        onMouseLeave={() => setBarraHover(false)}
+      >
+      {/* Barra superior */}
+      <motion.div
+        animate={{ opacity: mostrarBarraSuperior ? 1 : 0 }}
+        transition={{ duration: 0.25 }}
+        className={`flex items-center justify-between gap-4 border-b border-border/50 bg-background/80 px-6 py-3 backdrop-blur-sm ${
+          mostrarBarraSuperior ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+      >
+        <Link
+          to="/buscar"
+          className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Buscar otro
+        </Link>
+
+        <div className="flex max-w-xl flex-1 items-center gap-2 rounded-full border border-border bg-secondary/60 px-4">
+          <BookOpen className="h-4 w-4 shrink-0 text-primary" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // Evita que las flechas del navegador muevan el cursor y a la vez
+              // pasen de versículo mientras se escribe.
+              e.stopPropagation();
+              if (e.key === "Enter") handleSearch();
+            }}
+            placeholder="Ej: Juan 3:16, Salmos 23, 1 Pedro 1:5-7"
+            className="flex-1 bg-transparent py-2.5 font-body text-base text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
+          />
+          <button
+            onClick={handleSearch}
+            aria-label="Buscar"
+            className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
+          <Link
+            to="/mensajes"
+            className="text-sm text-muted-foreground transition-colors hover:text-primary"
+          >
+            Mensajes
+          </Link>
+          <Link
+            to="/anuncios"
+            className="text-sm text-muted-foreground transition-colors hover:text-primary"
+          >
+            Anuncios
+          </Link>
+          <ThemeToggle />
+        </div>
+      </motion.div>
+      </div>
+
+      {/* Escenario. `overflow-hidden` a propósito: en proyección nada hace
+          scroll. La barra superior está oculta salvo hover, así que el texto
+          dispone de casi toda la altura. */}
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-8 py-10">
+        {loading && (
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            <p className="text-muted-foreground">Buscando versículos...</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <p className="text-xl text-destructive">{error}</p>
+            <Link
+              to="/buscar"
+              className="rounded-full border border-gold-subtle bg-primary/10 px-6 py-3 text-primary transition-all hover:bg-primary/20"
+            >
+              Intentar de nuevo
+            </Link>
+          </div>
+        )}
+
+        {!loading && !error && verses.length > 0 && (
+          <AnimatePresence mode="wait">
+            {fase === "portada" ? (
+              <motion.button
+                key="portada"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.04 }}
+                transition={{ duration: 0.5 }}
+                onClick={comenzar}
+                className="flex cursor-pointer flex-col items-center text-center"
+              >
+                <p className="mb-6 text-sm tracking-[0.3em] uppercase text-muted-foreground">
+                  Leamos juntos
+                </p>
+                <h1 className="text-gold-gradient font-display text-6xl leading-none font-bold md:text-8xl lg:text-9xl">
+                  {referencia}
+                </h1>
+                <p className="mt-10 text-sm text-muted-foreground/70">
+                  {verses.length === 1
+                    ? "1 versículo"
+                    : `${verses.length} versículos`}
+                  {" · "}
+                  Toca o presiona → para comenzar
+                </p>
+              </motion.button>
+            ) : (
+              versiculoActual && (
+                <motion.div
+                  key={proyeccion.indice}
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -30 }}
+                  transition={{ duration: 0.5 }}
+                  className="flex max-w-[90rem] flex-col items-center text-center"
+                >
+                  <blockquote className="mb-6 font-display text-4xl leading-tight font-light text-foreground md:text-6xl md:leading-tight lg:text-7xl lg:leading-tight">
+                    {/* El número del verso va pegado al texto: evita tener
+                        que deducirlo del contador o de la referencia. */}
+                    {versiculoActual.verse != null && (
+                      <span className="mr-3 align-super font-display text-2xl font-semibold text-primary md:text-4xl">
+                        {versiculoActual.verse}
+                      </span>
+                    )}
+                    <span className="text-primary">“</span>
+                    {parseVerse(versiculoActual.text)}
+                    <span className="text-primary">”</span>
+                  </blockquote>
+
+                  <p className="text-gold-gradient font-display text-3xl font-semibold md:text-5xl">
+                    {referencia}
+                  </p>
+                </motion.div>
+              )
+            )}
+          </AnimatePresence>
+        )}
+
+        {!loading && !error && verses.length === 0 && q && (
+          <p className="text-muted-foreground">No se encontraron resultados.</p>
+        )}
+      </div>
+
+      {proyectando && verses.length > 1 && (
+        <ControlesProyeccion
+          visible={proyeccion.controlesVisibles}
+          autoPlay={proyeccion.autoPlay}
+          onToggleAutoPlay={() => {
+            setAutoPlay(!proyeccion.autoPlay);
+            mostrarControles();
+          }}
+          intervalo={proyeccion.intervalo}
+          onCambiarIntervalo={proyeccion.setIntervalo}
+          indice={proyeccion.indice}
+          total={verses.length}
+          onAnterior={() => {
+            if (proyeccion.indice === 0) setFase("portada");
+            else proyeccion.retroceder();
+            mostrarControles();
+          }}
+          onSiguiente={() => {
+            proyeccion.avanzar();
+            mostrarControles();
+          }}
+          onIrA={(i) => {
+            setIndice(i);
+            mostrarControles();
+          }}
+          etiquetaPosicion={`${proyeccion.indice + 1} de ${verses.length}`}
+        />
+      )}
+    </div>
+  );
 }

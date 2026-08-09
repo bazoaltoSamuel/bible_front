@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen, CalendarDays, MessageSquareQuote, Search } from "lucide-react";
 import heroBg from "@/assets/hero-bg.jpg";
 import { ThemeToggle } from "@/components/ThemeToogle";
 
@@ -70,6 +70,7 @@ function LandingPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1 }}
+          className="flex flex-col items-center gap-4 sm:flex-row"
         >
           <Link
             to="/buscar"
@@ -77,6 +78,22 @@ function LandingPage() {
           >
             <Search className="h-5 w-5" />
             Buscar en la Palabra
+          </Link>
+
+          <Link
+            to="/mensajes"
+            className="group inline-flex items-center gap-3 rounded-full border border-border bg-secondary/60 px-8 py-4 font-display text-lg text-secondary-foreground backdrop-blur-sm transition-all duration-300 hover:border-primary/50 hover:text-primary"
+          >
+            <MessageSquareQuote className="h-5 w-5" />
+            Mensajes
+          </Link>
+
+          <Link
+            to="/anuncios"
+            className="group inline-flex items-center gap-3 rounded-full border border-border bg-secondary/60 px-8 py-4 font-display text-lg text-secondary-foreground backdrop-blur-sm transition-all duration-300 hover:border-primary/50 hover:text-primary"
+          >
+            <CalendarDays className="h-5 w-5" />
+            Anuncios
           </Link>
         </motion.div>
       </motion.div>

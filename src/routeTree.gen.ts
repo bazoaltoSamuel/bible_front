@@ -10,7 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VersiculoRouteImport } from './routes/versiculo'
+import { Route as ProyectarAnunciosRouteImport } from './routes/proyectar-anuncios'
+import { Route as ProyectarRouteImport } from './routes/proyectar'
+import { Route as MensajesRouteImport } from './routes/mensajes'
 import { Route as BuscarRouteImport } from './routes/buscar'
+import { Route as AnunciosRouteImport } from './routes/anuncios'
 import { Route as IndexRouteImport } from './routes/index'
 
 const VersiculoRoute = VersiculoRouteImport.update({
@@ -18,9 +22,29 @@ const VersiculoRoute = VersiculoRouteImport.update({
   path: '/versiculo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProyectarAnunciosRoute = ProyectarAnunciosRouteImport.update({
+  id: '/proyectar-anuncios',
+  path: '/proyectar-anuncios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProyectarRoute = ProyectarRouteImport.update({
+  id: '/proyectar',
+  path: '/proyectar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MensajesRoute = MensajesRouteImport.update({
+  id: '/mensajes',
+  path: '/mensajes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuscarRoute = BuscarRouteImport.update({
   id: '/buscar',
   path: '/buscar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnunciosRoute = AnunciosRouteImport.update({
+  id: '/anuncios',
+  path: '/anuncios',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -31,31 +55,69 @@ const IndexRoute = IndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/anuncios': typeof AnunciosRoute
   '/buscar': typeof BuscarRoute
+  '/mensajes': typeof MensajesRoute
+  '/proyectar': typeof ProyectarRoute
+  '/proyectar-anuncios': typeof ProyectarAnunciosRoute
   '/versiculo': typeof VersiculoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/anuncios': typeof AnunciosRoute
   '/buscar': typeof BuscarRoute
+  '/mensajes': typeof MensajesRoute
+  '/proyectar': typeof ProyectarRoute
+  '/proyectar-anuncios': typeof ProyectarAnunciosRoute
   '/versiculo': typeof VersiculoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/anuncios': typeof AnunciosRoute
   '/buscar': typeof BuscarRoute
+  '/mensajes': typeof MensajesRoute
+  '/proyectar': typeof ProyectarRoute
+  '/proyectar-anuncios': typeof ProyectarAnunciosRoute
   '/versiculo': typeof VersiculoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/buscar' | '/versiculo'
+  fullPaths:
+    | '/'
+    | '/anuncios'
+    | '/buscar'
+    | '/mensajes'
+    | '/proyectar'
+    | '/proyectar-anuncios'
+    | '/versiculo'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/buscar' | '/versiculo'
-  id: '__root__' | '/' | '/buscar' | '/versiculo'
+  to:
+    | '/'
+    | '/anuncios'
+    | '/buscar'
+    | '/mensajes'
+    | '/proyectar'
+    | '/proyectar-anuncios'
+    | '/versiculo'
+  id:
+    | '__root__'
+    | '/'
+    | '/anuncios'
+    | '/buscar'
+    | '/mensajes'
+    | '/proyectar'
+    | '/proyectar-anuncios'
+    | '/versiculo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnunciosRoute: typeof AnunciosRoute
   BuscarRoute: typeof BuscarRoute
+  MensajesRoute: typeof MensajesRoute
+  ProyectarRoute: typeof ProyectarRoute
+  ProyectarAnunciosRoute: typeof ProyectarAnunciosRoute
   VersiculoRoute: typeof VersiculoRoute
 }
 
@@ -68,11 +130,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VersiculoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/proyectar-anuncios': {
+      id: '/proyectar-anuncios'
+      path: '/proyectar-anuncios'
+      fullPath: '/proyectar-anuncios'
+      preLoaderRoute: typeof ProyectarAnunciosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proyectar': {
+      id: '/proyectar'
+      path: '/proyectar'
+      fullPath: '/proyectar'
+      preLoaderRoute: typeof ProyectarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mensajes': {
+      id: '/mensajes'
+      path: '/mensajes'
+      fullPath: '/mensajes'
+      preLoaderRoute: typeof MensajesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/buscar': {
       id: '/buscar'
       path: '/buscar'
       fullPath: '/buscar'
       preLoaderRoute: typeof BuscarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/anuncios': {
+      id: '/anuncios'
+      path: '/anuncios'
+      fullPath: '/anuncios'
+      preLoaderRoute: typeof AnunciosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -87,7 +177,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnunciosRoute: AnunciosRoute,
   BuscarRoute: BuscarRoute,
+  MensajesRoute: MensajesRoute,
+  ProyectarRoute: ProyectarRoute,
+  ProyectarAnunciosRoute: ProyectarAnunciosRoute,
   VersiculoRoute: VersiculoRoute,
 }
 export const routeTree = rootRouteImport
