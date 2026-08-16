@@ -103,16 +103,18 @@ function ProyectarAnuncios() {
         <ThemeToggle />
       </motion.div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-8 pt-24 pb-4">
+      {/* Centrado con `my-auto` en los hijos: si el anuncio es largo, el
+          scroll aparece en vez de recortarlo. */}
+      <div className="scroll-discreto flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-8 pt-24 pb-4">
         {loading && (
-          <div className="flex flex-col items-center gap-4">
+          <div className="my-auto flex flex-col items-center gap-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
             <p className="text-muted-foreground">Cargando anuncios...</p>
           </div>
         )}
 
         {error && (
-          <div className="flex flex-col items-center gap-4 text-center">
+          <div className="my-auto flex flex-col items-center gap-4 text-center">
             <p className="text-xl text-destructive">{error}</p>
             <Link
               to="/anuncios"
@@ -124,7 +126,7 @@ function ProyectarAnuncios() {
         )}
 
         {!loading && !error && anuncios.length === 0 && (
-          <p className="text-muted-foreground">
+          <p className="my-auto text-muted-foreground">
             No hay anuncios seleccionados.
           </p>
         )}
@@ -137,7 +139,7 @@ function ProyectarAnuncios() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -30 }}
               transition={{ duration: 0.5 }}
-              className="flex max-w-[90rem] flex-col items-center text-center"
+              className="my-auto flex max-w-[90rem] flex-col items-center text-center"
             >
               <p className="mb-6 font-display text-3xl tracking-[0.3em] uppercase text-muted-foreground md:text-4xl">
                 {nombreDia(actual.diaSemana)}

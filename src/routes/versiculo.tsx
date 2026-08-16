@@ -182,19 +182,20 @@ function VersePage() {
       </motion.div>
       </div>
 
-      {/* Escenario. `overflow-hidden` a propósito: en proyección nada hace
-          scroll. La barra superior está oculta salvo hover, así que el texto
-          dispone de casi toda la altura. */}
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-8 py-10">
+      {/* Escenario. Lo normal es que el verso quepa entero y quede centrado
+          (de eso se encarga el `my-auto` de cada hijo). Cuando no cabe —versos
+          largos como Romanos 2— aparece el scroll en vez de recortar el texto:
+          los márgenes automáticos se anulan solos y nada queda fuera. */}
+      <div className="scroll-discreto flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-8 py-10">
         {loading && (
-          <div className="flex flex-col items-center gap-4">
+          <div className="my-auto flex flex-col items-center gap-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
             <p className="text-muted-foreground">Buscando versículos...</p>
           </div>
         )}
 
         {error && (
-          <div className="flex flex-col items-center gap-4 text-center">
+          <div className="my-auto flex flex-col items-center gap-4 text-center">
             <p className="text-xl text-destructive">{error}</p>
             <Link
               to="/buscar"
@@ -215,7 +216,7 @@ function VersePage() {
                 exit={{ opacity: 0, scale: 1.04 }}
                 transition={{ duration: 0.5 }}
                 onClick={comenzar}
-                className="flex cursor-pointer flex-col items-center text-center"
+                className="my-auto flex cursor-pointer flex-col items-center text-center"
               >
                 <p className="mb-6 text-sm tracking-[0.3em] uppercase text-muted-foreground">
                   Leamos juntos
@@ -239,7 +240,7 @@ function VersePage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -30 }}
                   transition={{ duration: 0.5 }}
-                  className="flex max-w-[90rem] flex-col items-center text-center"
+                  className="my-auto flex max-w-[90rem] flex-col items-center text-center"
                 >
                   <blockquote className="mb-6 font-display text-4xl leading-tight font-light text-foreground md:text-6xl md:leading-tight lg:text-7xl lg:leading-tight">
                     {/* El número del verso va pegado al texto: evita tener
@@ -264,7 +265,9 @@ function VersePage() {
         )}
 
         {!loading && !error && verses.length === 0 && q && (
-          <p className="text-muted-foreground">No se encontraron resultados.</p>
+          <p className="my-auto text-muted-foreground">
+            No se encontraron resultados.
+          </p>
         )}
       </div>
 

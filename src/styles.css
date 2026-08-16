@@ -132,4 +132,33 @@
   .border-gold-subtle {
     border-color: oklch(0.78 0.12 75 / 0.3);
   }
+
+  /* Scroll para la pantalla de proyeccion: tiene que existir cuando el texto
+     no entra, pero no debe verse desde la pared. Sin flechas, sin riel, y con
+     un pulgar apenas insinuado que solo se marca cuando el operador pasa el
+     mouse por encima. */
+  .scroll-discreto {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.60 0.03 260 / 0.18) transparent;
+  }
+  .scroll-discreto:hover {
+    scrollbar-color: oklch(0.60 0.03 260 / 0.45) transparent;
+  }
+  .scroll-discreto::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scroll-discreto::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scroll-discreto::-webkit-scrollbar-thumb {
+    background-color: oklch(0.60 0.03 260 / 0.18);
+    border-radius: 9999px;
+  }
+  .scroll-discreto:hover::-webkit-scrollbar-thumb {
+    background-color: oklch(0.60 0.03 260 / 0.45);
+  }
+  .scroll-discreto::-webkit-scrollbar-button {
+    display: none;
+  }
 }
